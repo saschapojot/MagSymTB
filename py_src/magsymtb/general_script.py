@@ -3766,7 +3766,54 @@ def sort_roots_custom(roots_list):
 
 
 
+def count_original_parameter_number(roots_list):
+    """
+    Traverses all constraint trees in the forest (including all child/derived vertices)
+    and counts the original split (real + imaginary) parameters for each hop.
 
+    Args:
+        roots_list (list): List of root vertex objects (e.g., `roots_from_eq_class`
+                           or `all_roots_sorted`).
+
+    Returns:
+        tuple: (hop_counts_dict, total_split_all_hops)
+            - hop_counts_dict (dict): Maps each unique hop string identifier to its num_total_split.
+            - total_split_all_hops (int): Grand total of split parameters across ALL hops.
+    """
+    hop_counts_dict = {}
+    total_split_all_hops = 0
+
+    def traverse_node(vertex):
+        nonlocal total_split_all_hops
+        hop = vertex.hopping
+
+        # Get orbital dimensions including spin up/down (factor of 2)
+        n_to = len(hop.to_atom.get_orbital_names()) * 2
+        n_from = len(hop.from_atom.get_orbital_names()) * 2
+
+        # Each complex element in T (n_to x n_from) splits into 1 Real + 1 Imaginary parameter
+        num_split_for_this_hop = 2 * (n_to * n_from)
+
+        # Build a unique label for this specific hop
+        to_cell = f"[{hop.to_atom.n0},{hop.to_atom.n1},{hop.to_atom.n2}]"
+        from_cell = f"[{hop.from_atom.n0},{hop.from_atom.n1},{hop.from_atom.n2}]"
+        hop_id = (f"{hop.to_atom.wyckoff_instance_id}{to_cell} ← "
+                  f"{hop.from_atom.wyckoff_instance_id}{from_cell} "
+                  f"(op={hop.operation_idx})")
+
+        hop_counts_dict[hop_id] = num_split_for_this_hop
+        total_split_all_hops += num_split_for_this_hop
+
+        # Recursively traverse all child hoppings in the tree
+        for child in vertex.children:
+            traverse_node(child)
+
+    # Filter to ensure we start at actual tree roots
+    actual_roots = [root for root in roots_list if root.is_root]
+    for root in actual_roots:
+        traverse_node(root)
+
+    return hop_counts_dict, total_split_all_hops
 
 
 
@@ -4091,7 +4138,11 @@ def run_general_computation(confFileName):
         )
     )
     print_all_trees(all_roots_sorted)
-
+    #count original parameter number before finding independent ones
+    _,total_split_all_hops=count_original_parameter_number(all_roots_sorted)
+    print("-" * 80)
+    print(f"TOTAL ORIGINAL REAL PARAMETERS ACROSS ALL HOPS: {total_split_all_hops}")
+    print("=" * 80 + "\n")
     # 10. analyze root constraints in parallel
     # Prepare arguments for parallel processing
     args_list = [
@@ -4197,6 +4248,18 @@ def run_general_computation(confFileName):
     print("=" * 80)
     param_input_file = str(config_dir/hopping_parameters_template_file_name)
     param_info = T_tilde_tot_obj.create_parameter_input_file(param_input_file)
+    re_param_num=len(param_info['re_params'])
+    im_param_num=len(param_info['im_params'])
+    # print(f"re_param_num={re_param_num}, im_param_num={im_param_num}")
+    total_independent_params=re_param_num+im_param_num
+    reduction_ratio=total_independent_params/total_split_all_hops
+    print("\n" + "=" * 80)
+    print("INDEPENDENT PARAMETER REDUCTION SUMMARY")
+    print("=" * 80)
+    print(f"Total Original Parameters (Real + Imag): {total_split_all_hops}")
+    print(f"Total Independent  Parameters (Real + Imag): {total_independent_params}")
+    print(f"Ratio (Independent / Original): {reduction_ratio:.6f} ({reduction_ratio * 100:.2f}%)")
+    print("=" * 80 + "\n")
     relations_file = str(config_dir /relations_file_name)
     write_dependent_relations_to_file(roots_solved, relations_file)
     print(f"✓ Created dependent relations file: {relations_file}")

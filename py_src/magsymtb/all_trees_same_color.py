@@ -327,7 +327,7 @@ def plot_all_trees(all_roots_sorted, parsed_config, unit_cell_atoms, output_dir,
     basis_origin = (corner1[0], corner1[1])
     draw_basis_vectors(ax, basis_origin, a0, a1)
 
-    ax.set_title(f"Combined Constraint Trees ({num_trees} Trees)", fontsize=16, pad=15)
+    # ax.set_title(f"Combined Constraint Trees ({num_trees} Trees)", fontsize=16, pad=15)
 
     # Save Output Files
     filename_png = "lattice_grid_all_trees.png"
@@ -445,7 +445,7 @@ def plot_lattice_only(parsed_config, unit_cell_atoms, output_dir, output_dir_svg
     basis_origin = (corner1[0], corner1[1])
     draw_basis_vectors(ax, basis_origin, a0, a1)
 
-    ax.set_title("Lattice Grid & Truncation Circles (No Hopping Edges)", fontsize=16, pad=15)
+    # ax.set_title("Lattice Grid & Truncation Circles (No Hopping Edges)", fontsize=16, pad=15)
 
     # Save Output Files
     filename_png = "lattice_grid_only.png"
