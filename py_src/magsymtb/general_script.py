@@ -2948,7 +2948,10 @@ def analyze_root_constraints(root,tree_idx,lattice_basis,magnetic_space_group_ca
         M_total = M_stab
     # Compute the Reduced Row Echelon Form (RREF) to find independent variables
     if M_total.shape[0] > 0:
+        t_rref_start=datetime.now()
         M_rref, pivot_cols = get_rref_numerical(M_total, tolerance)
+        t_rref_end=datetime.now()
+        print(f"rref time: {t_rref_end-t_rref_start}")
     else:
         # If there are no constraints at all, return empty structures for RREF
         M_rref = M_total
@@ -4076,6 +4079,17 @@ def run_general_computation(confFileName):
                                               magnetic_space_group_cart_spatial,
                                               lattice_basis,
                                               type_linear,tol)
+
+    roots_grafted_linear_sorted=sorted(
+        roots_grafted_linear,
+        key=lambda r: (
+            r.hopping.distance,
+            get_atom_sort_key(r.hopping.to_atom),
+            get_atom_sort_key(r.hopping.from_atom)
+        )
+    )
+    print("linear grafting result: ")
+    print_all_trees(roots_grafted_linear_sorted)
     roots_grafted_hermitian=tree_grafting_hermitian(roots_grafted_linear,
                                                     magnetic_space_group_cart_spatial,
                                                     lattice_basis,
