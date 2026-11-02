@@ -3769,10 +3769,105 @@ def sort_roots_custom(roots_list):
 
 
 
+def count_original_parameter_number(roots_list):
+    """
+    Traverses all constraint trees in the forest (including all child/derived vertices)
+    and counts the original split (real + imaginary) parameters for each hop.
+
+    Args:
+        roots_list (list): List of root vertex objects (e.g., `roots_from_eq_class`
+                           or `all_roots_sorted`).
+
+    Returns:
+        tuple: (hop_counts_dict, total_split_all_hops)
+            - hop_counts_dict (dict): Maps each unique hop string identifier to its num_total_split.
+            - total_split_all_hops (int): Grand total of split parameters across ALL hops.
+    """
+    hop_counts_dict = {}
+    total_split_all_hops = 0
+
+    def traverse_node(vertex):
+        nonlocal total_split_all_hops
+        hop = vertex.hopping
+
+        # Get orbital dimensions including spin up/down (factor of 2)
+        n_to = len(hop.to_atom.get_orbital_names()) * 2
+        n_from = len(hop.from_atom.get_orbital_names()) * 2
+
+        # Each complex element in T (n_to x n_from) splits into 1 Real + 1 Imaginary parameter
+        num_split_for_this_hop = 2 * (n_to * n_from)
+
+        # Build a unique label for this specific hop
+        to_cell = f"[{hop.to_atom.n0},{hop.to_atom.n1},{hop.to_atom.n2}]"
+        from_cell = f"[{hop.from_atom.n0},{hop.from_atom.n1},{hop.from_atom.n2}]"
+        hop_id = (f"{hop.to_atom.wyckoff_instance_id}{to_cell} ← "
+                  f"{hop.from_atom.wyckoff_instance_id}{from_cell} "
+                  f"(op={hop.operation_idx})")
+
+        hop_counts_dict[hop_id] = num_split_for_this_hop
+        total_split_all_hops += num_split_for_this_hop
+
+        # Recursively traverse all child hoppings in the tree
+        for child in vertex.children:
+            traverse_node(child)
+
+    # Filter to ensure we start at actual tree roots
+    actual_roots = [root for root in roots_list if root.is_root]
+    for root in actual_roots:
+        traverse_node(root)
+
+    return hop_counts_dict, total_split_all_hops
 
 
+def debug_grafting_n_vector(root_A, root_B, magnetic_space_group_cart_spatial, lattice_basis):
+    """
+    Explicitly prints n_0, n_1, n_2 calculations for all MSG operations
+    when attempting to graft root_B onto root_A.
+    """
+    hopA = root_A.hopping  # e.g., Tree 2
+    hopB = root_B.hopping  # e.g., Tree 3
 
+    print(f"\n" + "="*80)
+    print(f"EXPLICIT GRAFTING CHECK: Tree {hopA.to_atom.wyckoff_instance_id} vs Tree {hopB.to_atom.wyckoff_instance_id}")
+    print(f"Hopping A (Parent): {hopA.to_atom.wyckoff_instance_id}{[hopA.to_atom.n0, hopA.to_atom.n1, hopA.to_atom.n2]} <- {hopA.from_atom.wyckoff_instance_id}{[hopA.from_atom.n0, hopA.from_atom.n1, hopA.from_atom.n2]}")
+    print(f"Hopping B (Child ): {hopB.to_atom.wyckoff_instance_id}{[hopB.to_atom.n0, hopB.to_atom.n1, hopB.to_atom.n2]} <- {hopB.from_atom.wyckoff_instance_id}{[hopB.from_atom.n0, hopB.from_atom.n1, hopB.from_atom.n2]}")
+    print("="*80)
 
+    A_mat = np.column_stack(lattice_basis)
+    A_inv = np.linalg.inv(A_mat)
+
+    for op_idx, op in enumerate(magnetic_space_group_cart_spatial):
+        R = op[:3, :3]
+        t = op[:3, 3]
+
+        # 1. Compute required shift for to_atom
+        pos_to_transformed = R @ hopA.to_atom.cart_coord + t
+        shift_to_cart = hopB.to_atom.cart_coord - pos_to_transformed
+        n_to_float = A_inv @ shift_to_cart
+        is_n_to_int = np.allclose(n_to_float, np.round(n_to_float), atol=1e-2)
+
+        # 2. Compute required shift for from_atom
+        pos_from_transformed = R @ hopA.from_atom.cart_coord + t
+        shift_from_cart = hopB.from_atom.cart_coord - pos_from_transformed
+        n_from_float = A_inv @ shift_from_cart
+        is_n_from_int = np.allclose(n_from_float, np.round(n_from_float), atol=1e-2)
+
+        # Check match condition
+        match_status = "FAIL"
+        reason = ""
+        if not is_n_to_int:
+            reason = "n_to has non-integer fractional components"
+        elif not is_n_from_int:
+            reason = "n_from has non-integer fractional components"
+        elif not np.allclose(n_to_float, n_from_float, atol=1e-2):
+            reason = f"n_to {np.round(n_to_float).astype(int)} != n_from {np.round(n_from_float).astype(int)}"
+        else:
+            match_status = "SUCCESS"
+            reason = f"Valid integer shift n = {np.round(n_to_float).astype(int)}"
+
+        print(f"Op {op_idx:2d} | n_to: [{n_to_float[0]:6.2f}, {n_to_float[1]:6.2f}, {n_to_float[2]:6.2f}] | "
+              f"n_from: [{n_from_float[0]:6.2f}, {n_from_float[1]:6.2f}, {n_from_float[2]:6.2f}] | "
+              f"Result: {match_status:7s} ({reason})")
 
 
 
@@ -4105,7 +4200,13 @@ def run_general_computation(confFileName):
         )
     )
     print_all_trees(all_roots_sorted)
+    # debug_grafting_n_vector(all_roots_sorted[2], all_roots_sorted[3], magnetic_space_group_cart_spatial, lattice_basis)
 
+    #count original parameter number before finding independent ones
+    _,total_split_all_hops=count_original_parameter_number(all_roots_sorted)
+    print("-" * 80)
+    print(f"TOTAL ORIGINAL REAL PARAMETERS ACROSS ALL HOPS: {total_split_all_hops}")
+    print("=" * 80 + "\n")
     # 10. analyze root constraints in parallel
     # Prepare arguments for parallel processing
     args_list = [
@@ -4211,6 +4312,18 @@ def run_general_computation(confFileName):
     print("=" * 80)
     param_input_file = str(config_dir/hopping_parameters_template_file_name)
     param_info = T_tilde_tot_obj.create_parameter_input_file(param_input_file)
+    re_param_num=len(param_info['re_params'])
+    im_param_num=len(param_info['im_params'])
+    # print(f"re_param_num={re_param_num}, im_param_num={im_param_num}")
+    total_independent_params=re_param_num+im_param_num
+    reduction_ratio=total_independent_params/total_split_all_hops
+    print("\n" + "=" * 80)
+    print("INDEPENDENT PARAMETER REDUCTION SUMMARY")
+    print("=" * 80)
+    print(f"Total Original Parameters (Real + Imag): {total_split_all_hops}")
+    print(f"Total Independent  Parameters (Real + Imag): {total_independent_params}")
+    print(f"Ratio (Independent / Original): {reduction_ratio:.6f} ({reduction_ratio * 100:.2f}%)")
+    print("=" * 80 + "\n")
     relations_file = str(config_dir /relations_file_name)
     write_dependent_relations_to_file(roots_solved, relations_file)
     print(f"✓ Created dependent relations file: {relations_file}")
