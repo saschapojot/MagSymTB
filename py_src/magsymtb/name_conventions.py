@@ -59,7 +59,7 @@ full_orbitals = [
     's',
     'px', 'py', 'pz',
     'dxy', 'dyz', 'dxz', 'dx2-y2', 'dz2',
-    'fz3', 'fxz3', 'fyz3', 'fxyz', 'fz(x2-y2)', 'fx(x2-3y2)', 'fy(3x2-y2)'
+    'fxyz', 'fz3', 'fxz2', 'fyz2', 'fz(x2-y2)', 'fx(x2-3y2)', 'fy(3x2-y2)'
 ]
 
 #file containing representations
