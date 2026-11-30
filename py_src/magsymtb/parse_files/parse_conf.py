@@ -23,7 +23,7 @@ blankErrCode=5# value not given in .conf file
 key_value_pattern = r'^([^=\s]+)\s*=\s*([^=]+)\s*$'
 
 # Pattern for floating point numbers (including scientific notation)
-float_pattern = r"[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?"
+float_pattern = r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?"
 
 # Pattern for atom type definitions: AtomSymbol_orbitals = orbital1, orbital2, ...
 # Example: O0_orbitals=2px,2py,2pz
