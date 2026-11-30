@@ -109,7 +109,7 @@ def validate_data_files(file_paths_dict: dict, verbose: bool = False) -> list:
 # General key=value pattern
 key_value_pattern = r'^([^=\s]+)\s*=\s*([^=]*)\s*$'
 # Pattern for floating point numbers (including scientific notation)
-float_pattern = r"[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?"
+float_pattern = r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?"
 # Pattern for pure real numbers (float)
 # Examples: 2.3, -3.5, 1e-3, -4.2e-3, 5, -10
 pure_float_pattern = rf"({float_pattern})"
