@@ -82,7 +82,7 @@ def validate_BZ_path_file(file_paths_dict: dict) -> None:
 # General key=value pattern
 key_value_pattern = r'^([^=\s]+)\s*=\s*([^=]*)\s*$'
 # Pattern for floating point numbers (including scientific notation)
-float_pattern = r"[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?"
+float_pattern = r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?"
 
 #regex for fractional coordinates
 # 1D: x (Single value)
