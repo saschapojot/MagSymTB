@@ -8,4 +8,4 @@ pip install -e .
 4. mstb-general YYY.conf
 5. fill in hopping_parameters.txt
 6. mstb-run-diag 
-7. mstb-run-plot-band
+7. mstb-run-plot-band --ymin=value1 --ymax=value2
